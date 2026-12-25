@@ -4,6 +4,7 @@ FastAPI Main Application Entry Point.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
@@ -11,6 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.draw import router as draw_router
+from app.api.feed import router as feed_router
 from app.api.schemas import HealthResponse
 from app.api.simulations import router as simulations_router
 from app.api.stats import router as stats_router
@@ -22,12 +24,26 @@ from app.core.state import state
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Application lifespan: initialize baseline simulation dataset on startup."""
-    print("🚀 Initializing UCL Draw Simulator baseline Monte Carlo dataset (10,000 simulations)...")
-    state.initialize_baseline(num_simulations=settings.default_num_simulations)
-    print(f"✅ Baseline simulations ready ({len(state.baseline_simulations):,} valid draws).")
+    """Application lifespan: initialize baseline dataset and start 3s continuous poller."""
+    print("[INIT] Initializing UCL Draw Simulator baseline dataset...")
+    state.initialize_baseline(num_simulations=50)
+    print(f"[READY] Baseline ready ({len(state.baseline_simulations):,} draws).")
+
+    # Auto-start 3-second continuous live feed poller
+    from app.api.feed import _url_poller_worker
+    poller_task = asyncio.create_task(
+        _url_poller_worker(
+            feed_url="https://www.uefa.com/uefachampionsleague/draws/",
+            poll_interval=3.0,
+            num_simulations=50,
+        )
+    )
+    print("[LIVE SYNC] Continuous 3-second live URL poller daemon started.")
+
     yield
-    print("🛑 UCL Draw Simulator shutting down.")
+
+    poller_task.cancel()
+    print("[SHUTDOWN] UCL Draw Simulator shutting down.")
 
 
 app = FastAPI(
@@ -51,6 +67,7 @@ app.include_router(teams_router, prefix="/api")
 app.include_router(simulations_router, prefix="/api")
 app.include_router(stats_router, prefix="/api")
 app.include_router(draw_router, prefix="/api")
+app.include_router(feed_router, prefix="/api")
 app.include_router(ws_router)
 
 

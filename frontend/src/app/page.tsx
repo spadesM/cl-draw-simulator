@@ -25,6 +25,7 @@ import { TeamProfileCard } from "@/components/TeamInsights/TeamProfileCard";
 import { PotsOpponentsGrid } from "@/components/TeamInsights/PotsOpponentsGrid";
 import { LiveAdminController } from "@/components/LiveStudio/LiveAdminController";
 import { LiveLeagueTable } from "@/components/LiveStudio/LiveLeagueTable";
+import { LiveTeamFocusCard } from "@/components/LiveStudio/LiveTeamFocusCard";
 import { RefreshCw, Trophy, AlertTriangle } from "lucide-react";
 
 export default function App() {
@@ -35,7 +36,8 @@ export default function App() {
   const [simulationData, setSimulationData] =
     useState<SimulationResponse | null>(null);
   const [liveState, setLiveState] = useState<LiveDrawState | null>(null);
-  const [selectedTeamName, setSelectedTeamName] = useState<string>("Galatasaray");
+  const [selectedTeamName, setSelectedTeamName] = useState<string>("Real Madrid");
+  const [focusedTeamName, setFocusedTeamName] = useState<string>("Real Madrid");
   const [teamInsights, setTeamInsights] = useState<TeamInsights | null>(null);
   const [loadingInsights, setLoadingInsights] = useState(false);
   const [wsConnected, setWsConnected] = useState(false);
@@ -304,6 +306,17 @@ export default function App() {
         {/* TAB 3: UEFA LIVE DRAW STUDIO */}
         {activeTab === "studio" && liveState && (
           <div className="space-y-6 animate-fadeIn">
+            {/* Live Team Spotlight / Focus HUD */}
+            {focusedTeamName && (
+              <LiveTeamFocusCard
+                teams={teams}
+                focusedTeamName={focusedTeamName}
+                liveState={liveState}
+                onSelectFocusedTeam={setFocusedTeamName}
+                onClearFocus={() => setFocusedTeamName("")}
+              />
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               {/* Left Admin Bowl Controller (5 cols) */}
               <div className="lg:col-span-5">
@@ -312,6 +325,7 @@ export default function App() {
                   liveState={liveState}
                   onDrawEventSuccess={handleDrawEventSuccess}
                   onResetSuccess={handleResetSuccess}
+                  onSelectFocusTeam={(team) => setFocusedTeamName(team)}
                 />
               </div>
 
@@ -322,7 +336,9 @@ export default function App() {
                   teamFixtures={liveState.team_fixtures}
                   drawnTeams={liveState.drawn_teams}
                   lastDrawnTeam={lastDrawnTeam}
+                  focusedTeamName={focusedTeamName}
                   onSelectTeam={handleSelectTeamAndNavigate}
+                  onFocusTeam={(team) => setFocusedTeamName(team)}
                 />
               </div>
             </div>

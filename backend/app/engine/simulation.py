@@ -29,8 +29,10 @@ from app.engine.pairing_engine import solver
 #  Worker function (runs in subprocess)
 # --------------------------------------------------------------------------- #
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
+
 def _run_league_batch(args: tuple) -> list[list[tuple[int, int]]]:
-    """Run a batch of complete 144-match pairings in a single worker process."""
+    """Run a batch of complete 144-match pairings in a single worker."""
     batch_size, seed_offset, allocated_matches = args
     results: list[list[tuple[int, int]]] = []
     for i in range(batch_size):
@@ -44,18 +46,17 @@ def _run_league_batch(args: tuple) -> list[list[tuple[int, int]]]:
 
 
 def run_parallel_league_simulations(
-    num_simulations: int = 5_000,
+    num_simulations: int = 100,
     allocated_matches: list[tuple[int, int]] | None = None,
     num_workers: int | None = None,
 ) -> list[list[tuple[int, int]]]:
     """
-    Run `num_simulations` complete valid 144-match draws in parallel.
+    Run `num_simulations` complete valid 144-match draws.
     """
     if num_workers is None:
-        num_workers = settings.num_workers
-    if num_workers is None:
-        num_workers = os.cpu_count() or 4
+        num_workers = min(os.cpu_count() or 4, 8)
 
+    # For fast responsive live updates
     batch_size = max(1, num_simulations // num_workers)
     remainder = num_simulations % num_workers
 
@@ -70,7 +71,7 @@ def run_parallel_league_simulations(
 
     all_results: list[list[tuple[int, int]]] = []
 
-    with ProcessPoolExecutor(max_workers=num_workers) as executor:
+    with ThreadPoolExecutor(max_workers=num_workers) as executor:
         futures = [executor.submit(_run_league_batch, b) for b in batches]
         for f in as_completed(futures):
             all_results.extend(f.result())
